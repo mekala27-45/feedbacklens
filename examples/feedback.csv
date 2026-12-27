@@ -1,0 +1,7 @@
+created_at,segment,channel,account,mrr,rating,text
+2026-11-02,enterprise,call,Northwind Retail,4200,1,The renewal quote jumped again. Pricing at this level means we will cancel unless there is a discount.
+2026-11-04,enterprise,support,Atlas Logistics,5100,1,Urgent outage: the service was completely down for our depots and dispatch was blocked.
+2026-11-06,mid-market,survey,Helios Health,1400,4,Reporting dashboard export is excellent and fast.
+2026-11-08,smb,in-app,Petal Bakery,90,3,Offline mode for field teams would help rural deliveries.
+2026-11-10,smb,survey,Copper Cafe Group,180,2,Too many clicks to approve an order. Navigation is confusing.
+2026-11-12,mid-market,support,Kite Financial,1600,2,Slow loading and timeout errors during trading hours.
