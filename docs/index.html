@@ -1,0 +1,230 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>feedbacklens live demo</title>
+<meta name="description" content="Customer feedback themes, sentiment, urgency, segment and revenue impact, ranked into a priority list.">
+<style>
+  :root{
+    --ink:#1c1430; --muted:#5b5470; --card:#ffffff; --line:#e6e0f2;
+    --violet:#6d28d9; --pink:#db2777; --amber:#f59e0b; --teal:#0d9488; --rose:#e11d48;
+    --radius:18px; --shadow:0 12px 32px rgba(60,30,120,.12);
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",sans-serif;color:var(--ink);
+       background:linear-gradient(180deg,#f5f1ff 0,#fdf7ff 340px,#ffffff 100%);line-height:1.55}
+  a{color:var(--violet)}
+  a:focus-visible,button:focus-visible{outline:3px solid var(--amber);outline-offset:2px;border-radius:8px}
+  .hero{position:relative;overflow:hidden;color:#fff;padding:3.2rem 1.25rem 4.6rem;
+        background:linear-gradient(125deg,#2e1065 0,#6d28d9 45%,#db2777 85%,#f59e0b 130%)}
+  .hero::before,.hero::after{content:"";position:absolute;border-radius:50%;filter:blur(2px);opacity:.35}
+  .hero::before{width:340px;height:340px;background:#f9a8d4;top:-150px;right:-80px}
+  .hero::after{width:220px;height:220px;background:#fcd34d;bottom:-130px;left:12%}
+  .hero-inner{position:relative;max-width:68rem;margin:0 auto}
+  .eyebrow{letter-spacing:.16em;text-transform:uppercase;font-size:.78rem;font-weight:700;opacity:.9}
+  h1{font-size:clamp(2.2rem,6vw,3.6rem);margin:.35rem 0 .6rem;line-height:1.05}
+  .hero p{max-width:42rem;font-size:1.08rem;margin:0;opacity:.96}
+  main{max-width:68rem;margin:-3.2rem auto 0;padding:0 1.25rem 3rem;position:relative}
+  .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:1rem;margin-bottom:1.4rem}
+  .stat{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);
+        box-shadow:var(--shadow);padding:1.05rem 1.15rem}
+  .stat b{display:block;font-size:1.7rem;line-height:1.1}
+  .stat span{color:var(--muted);font-size:.88rem}
+  .stat .risk{color:var(--rose)} .stat .good{color:var(--teal)}
+  .controls{display:flex;flex-wrap:wrap;gap:.55rem;align-items:center;margin:1.2rem 0 1rem}
+  .controls span{font-weight:700;margin-right:.25rem}
+  button{font:inherit;font-weight:600;border:1px solid var(--line);background:#fff;color:var(--ink);
+         border-radius:999px;padding:.45rem 1rem;cursor:pointer;transition:transform .15s ease,background .15s ease}
+  button:hover{transform:translateY(-1px)}
+  button[aria-pressed="true"]{background:var(--violet);border-color:var(--violet);color:#fff}
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:1rem}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);
+        box-shadow:var(--shadow);padding:1.15rem 1.25rem;display:flex;flex-direction:column;gap:.55rem}
+  .card h2{margin:0;font-size:1.18rem;text-transform:capitalize;display:flex;justify-content:space-between;align-items:baseline;gap:.5rem}
+  .score{color:var(--violet);font-size:1.45rem}
+  .bar{height:10px;background:#efe9fb;border-radius:999px;overflow:hidden}
+  .bar i{display:block;height:100%;width:0;border-radius:999px;
+         background:linear-gradient(90deg,var(--violet),var(--pink),var(--amber));
+         transition:width 1s cubic-bezier(.2,.8,.2,1)}
+  .meta{display:flex;flex-wrap:wrap;gap:.4rem;font-size:.82rem}
+  .chip{background:#f3efff;border:1px solid var(--line);border-radius:999px;padding:.12rem .6rem}
+  .chip.neg{background:#ffe4e6} .chip.pos{background:#ccfbf1} .chip.hot{background:#fef3c7}
+  .card p{margin:0;color:var(--muted);font-size:.94rem}
+  blockquote{margin:0;border-left:3px solid #c4b5fd;padding:.15rem 0 .15rem .8rem;font-size:.93rem;color:#3b3355}
+  blockquote footer{color:var(--muted);font-size:.8rem;margin-top:.2rem}
+  section.panel{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);
+                box-shadow:var(--shadow);padding:1.3rem 1.4rem;margin-top:1.4rem}
+  section.panel h2{margin-top:0}
+  .trend{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:1rem}
+  .month{border:1px solid var(--line);border-radius:14px;padding:1rem}
+  .month b{font-size:1.05rem}
+  .sentbar{height:10px;border-radius:999px;background:linear-gradient(90deg,var(--rose),#fde68a,var(--teal));position:relative;margin:.6rem 0}
+  .sentbar i{position:absolute;top:-4px;width:4px;height:18px;background:var(--ink);border-radius:2px}
+  table{width:100%;border-collapse:collapse;font-size:.94rem}
+  th,td{text-align:left;padding:.5rem .4rem;border-bottom:1px solid var(--line)}
+  th{color:var(--muted);font-size:.82rem;text-transform:uppercase;letter-spacing:.06em}
+  .steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:1rem}
+  .step{border:1px solid var(--line);border-radius:14px;padding:1rem}
+  .step b{color:var(--violet)}
+  footer.page{max-width:68rem;margin:0 auto;padding:0 1.25rem 2.6rem;color:var(--muted);font-size:.92rem}
+  @media (prefers-reduced-motion: reduce){
+    *{transition:none !important;animation:none !important}
+  }
+</style>
+</head>
+<body>
+<header class="hero">
+  <div class="hero-inner">
+    <div class="eyebrow">Customer feedback, ranked</div>
+    <h1>feedbacklens</h1>
+    <p>Turn a feedback export into a priority list. Themes, sentiment, urgency,
+       segment and revenue impact, and trend, with redacted quotes behind every rank.
+       Sample below: 40 items across September to November 2026.</p>
+  </div>
+</header>
+<main>
+  <div class="stats" aria-label="Sample summary">
+    <div class="stat"><b>40</b><span>feedback items analysed</span></div>
+    <div class="stat"><b>11</b><span>themes, one discovered as emerging</span></div>
+    <div class="stat"><b class="risk">6</b><span>urgent items needing a reply</span></div>
+    <div class="stat"><b class="risk">$64,150</b><span>monthly revenue at risk of $93,410 represented</span></div>
+    <div class="stat"><b>pricing</b><span>top priority at 64.1, trend +25%</span></div>
+  </div>
+
+  <div class="controls" role="group" aria-label="Sort themes">
+    <span>Sort themes by</span>
+    <button type="button" data-sort="priority" aria-pressed="true">Priority</button>
+    <button type="button" data-sort="count" aria-pressed="false">Volume</button>
+    <button type="button" data-sort="revenue" aria-pressed="false">Revenue at risk</button>
+    <button type="button" data-sort="trend" aria-pressed="false">Trend</button>
+  </div>
+  <p id="sort-status" aria-live="polite">Themes sorted by priority score.</p>
+  <div class="grid" id="themes"></div>
+
+  <section class="panel" aria-labelledby="trend-heading">
+    <h2 id="trend-heading">Trend by month</h2>
+    <div class="trend">
+      <div class="month"><b>September 2026</b>
+        <div class="sentbar"><i style="left:47%"></i></div>
+        <p>12 items, sentiment -0.07, 1 urgent. Top theme: reporting.</p></div>
+      <div class="month"><b>October 2026</b>
+        <div class="sentbar"><i style="left:46%"></i></div>
+        <p>13 items, sentiment -0.08, 2 urgent. Top theme: pricing.</p></div>
+      <div class="month"><b>November 2026</b>
+        <div class="sentbar"><i style="left:34%"></i></div>
+        <p>15 items, sentiment -0.32, 3 urgent. Top theme: pricing, share up 25 points.</p></div>
+    </div>
+  </section>
+
+  <section class="panel" aria-labelledby="segment-heading">
+    <h2 id="segment-heading">Segments</h2>
+    <table>
+      <thead><tr><th>Segment</th><th>Items</th><th>Sentiment</th><th>Urgent</th><th>Revenue at risk</th></tr></thead>
+      <tbody>
+        <tr><td>enterprise</td><td>14</td><td>-0.45</td><td>4</td><td>$52,500</td></tr>
+        <tr><td>mid-market</td><td>14</td><td>-0.07</td><td>1</td><td>$10,900</td></tr>
+        <tr><td>smb</td><td>12</td><td>+0.07</td><td>1</td><td>$750</td></tr>
+      </tbody>
+    </table>
+    <p>Enterprise accounts carry most of the risk even though item counts are even.
+       That is why priority weighs revenue alongside volume and pain.</p>
+  </section>
+
+  <section class="panel" aria-labelledby="how-heading">
+    <h2 id="how-heading">How it works</h2>
+    <div class="steps">
+      <div class="step"><b>1. Ingest and redact</b><p>CSV, JSON, or JSON lines. Emails, phone numbers, cards, tokens, and signed links are removed before anything is stored.</p></div>
+      <div class="step"><b>2. Theme and score</b><p>Ten seed themes classify each item. Unmatched feedback clusters into emerging themes, so offline mode surfaced on its own.</p></div>
+      <div class="step"><b>3. Rank with reasons</b><p>Priority blends volume, customer pain, urgency, revenue weight, and rising trend. Every rank names its drivers and a next action.</p></div>
+      <div class="step"><b>4. Export</b><p>Text, Markdown, HTML, and JSON reports come from the same analysis, quotes included, contacts never included.</p></div>
+    </div>
+  </section>
+</main>
+<footer class="page">
+  <p>feedbacklens runs offline on the Python standard library.
+     Source: <a href="https://github.com/mekala27-45/feedbacklens">github.com/mekala27-45/feedbacklens</a></p>
+</footer>
+<script>
+"use strict";
+var themes = [
+  {name:"pricing", priority:64.1, count:9, share:"22%", sentiment:-0.49, urgent:"33%", revenue:20540, trend:"+25%",
+   reasons:"volume, customer pain, rising trend",
+   action:"Review packaging and renewal pricing with sales before the next renewal cycle.",
+   quote:"The renewal quote jumped again. Pricing at this level means we will cancel unless there is a discount.",
+   quoteMeta:"enterprise, urgency 72"},
+  {name:"reliability", priority:53.4, count:4, share:"10%", sentiment:-0.66, urgent:"75%", revenue:16000, trend:"+6%",
+   reasons:"customer pain, urgency, volume",
+   action:"Triage the failure quotes as defects and publish a status note to affected accounts.",
+   quote:"Urgent outage: the service was completely down for our depots and dispatch was blocked.",
+   quoteMeta:"enterprise, urgency 100"},
+  {name:"performance", priority:30.7, count:3, share:"8%", sentiment:-0.58, urgent:"0%", revenue:7400, trend:"-1%",
+   reasons:"customer pain, volume",
+   action:"Profile the slowest screens named in quotes and set a latency budget.",
+   quote:"Slow loading and timeout errors during trading hours. Performance is frustrating the whole desk.",
+   quoteMeta:"mid-market, urgency 26"},
+  {name:"reporting", priority:28.3, count:8, share:"20%", sentiment:0.40, urgent:"0%", revenue:4200, trend:"-2%",
+   reasons:"volume, revenue weight",
+   action:"Ship the most requested export or chart and announce it in the changelog.",
+   quote:"Reporting is excellent now. The new chart export is fast and the dashboard is easy to share.",
+   quoteMeta:"mid-market, urgency 0"},
+  {name:"onboarding", priority:24.4, count:4, share:"10%", sentiment:-0.15, urgent:"0%", revenue:2530, trend:"-1%",
+   reasons:"customer pain, volume",
+   action:"Walk the first week journey with new accounts and remove the slowest setup step.",
+   quote:"Onboarding new clinics is hard. Import data steps are confusing and activation stalls.",
+   quoteMeta:"mid-market, urgency 26"},
+  {name:"emerging: offline mode", priority:8.7, count:3, share:"8%", sentiment:0.00, urgent:"0%", revenue:0, trend:"-9%",
+   reasons:"volume",
+   action:"Read the quotes with the owning team and decide whether this becomes a roadmap item.",
+   quote:"We need offline mode for field teams visiting client sites without signal.",
+   quoteMeta:"smb, urgency 0"}
+];
+var grid = document.getElementById("themes");
+var status = document.getElementById("sort-status");
+function money(value){ return "$" + value.toLocaleString("en-US"); }
+function render(list){
+  grid.innerHTML = "";
+  list.forEach(function(theme){
+    var card = document.createElement("article");
+    card.className = "card";
+    var sentimentClass = theme.sentiment <= -0.15 ? "chip neg" : (theme.sentiment >= 0.15 ? "chip pos" : "chip");
+    var urgentClass = theme.urgent !== "0%" ? "chip hot" : "chip";
+    card.innerHTML =
+      "<h2>" + theme.name + " <span class=\"score\">" + theme.priority.toFixed(1) + "</span></h2>" +
+      "<div class=\"bar\" aria-hidden=\"true\"><i data-width=\"" + theme.priority + "\"></i></div>" +
+      "<div class=\"meta\">" +
+      "<span class=\"chip\">" + theme.count + " items (" + theme.share + ")</span>" +
+      "<span class=\"" + sentimentClass + "\">sentiment " + (theme.sentiment >= 0 ? "+" : "") + theme.sentiment.toFixed(2) + "</span>" +
+      "<span class=\"" + urgentClass + "\">urgent " + theme.urgent + "</span>" +
+      "<span class=\"chip\">at risk " + money(theme.revenue) + "</span>" +
+      "<span class=\"chip\">trend " + theme.trend + "</span></div>" +
+      "<p>Driven by " + theme.reasons + ". " + theme.action + "</p>" +
+      "<blockquote>" + theme.quote + "<footer>" + theme.quoteMeta + "</footer></blockquote>";
+    grid.appendChild(card);
+  });
+  requestAnimationFrame(function(){
+    grid.querySelectorAll(".bar i").forEach(function(bar){
+      bar.style.width = bar.getAttribute("data-width") + "%";
+    });
+  });
+}
+var sorters = {
+  priority: function(a, b){ return b.priority - a.priority; },
+  count: function(a, b){ return b.count - a.count || b.priority - a.priority; },
+  revenue: function(a, b){ return b.revenue - a.revenue; },
+  trend: function(a, b){ return parseInt(b.trend, 10) - parseInt(a.trend, 10); }
+};
+document.querySelectorAll("[data-sort]").forEach(function(button){
+  button.addEventListener("click", function(){
+    document.querySelectorAll("[data-sort]").forEach(function(other){
+      other.setAttribute("aria-pressed", other === button ? "true" : "false");
+    });
+    var key = button.getAttribute("data-sort");
+    render(themes.slice().sort(sorters[key]));
+    status.textContent = "Themes sorted by " + button.textContent.toLowerCase() + ".";
+  });
+});
+render(themes);
+</script>
+</body>
+</html>
