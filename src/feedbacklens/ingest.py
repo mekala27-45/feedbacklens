@@ -9,7 +9,9 @@ from __future__ import annotations
 import csv
 import io
 import json
+import math
 from datetime import date, datetime
+from decimal import Decimal, InvalidOperation
 
 from .models import FeedbackItem
 from .redact import redact
@@ -20,7 +22,8 @@ ALIASES = {
     "segment": ("segment", "plan", "tier", "customer_segment"),
     "channel": ("channel", "source", "origin"),
     "account": ("account", "company", "customer", "organisation", "organization"),
-    "monthly_revenue": ("monthly_revenue", "mrr", "revenue", "account_value", "arr"),
+    "monthly_revenue": ("monthly_revenue", "mrr", "revenue", "account_value"),
+    "annual_revenue": ("arr",),
     "rating": ("rating", "score", "stars", "csat"),
     "votes": ("votes", "upvotes", "count"),
     "item_id": ("id", "item_id", "feedback_id"),
@@ -53,7 +56,7 @@ def _parse_date(value, label: str, problems: list[str]) -> date | None:
     try:
         return datetime.fromisoformat(text.replace("Z", "+00:00")).date()
     except ValueError:
-        problems.append(f"{label}: unreadable date {text!r}")
+        problems.append(f"{label}: unreadable date")
         return None
 
 
@@ -105,62 +108,88 @@ def parse_feedback(raw: str) -> list[FeedbackItem]:
     rows = _rows_from_text(raw, problems)
     items: list[FeedbackItem] = []
     seen_ids: set[str] = set()
+    report_ids: set[str] = set()
     for index, row in enumerate(rows, 1):
         label = f"row {index}"
+        if not isinstance(row, dict):
+            problems.append(f"{label}: expected an object")
+            continue
         text_value = _pick(row, "text")
         if text_value is None or not str(text_value).strip():
             problems.append(f"{label}: missing feedback text")
             continue
-        item_id = str(_pick(row, "item_id") or f"fb-{index}")
-        if item_id in seen_ids:
-            problems.append(f"{label}: duplicate id {item_id}")
+        supplied_id = _pick(row, "item_id")
+        raw_id = str(supplied_id).strip() if supplied_id is not None else ""
+        if raw_id and raw_id in seen_ids:
+            problems.append(f"{label}: duplicate id")
             continue
-        seen_ids.add(item_id)
+        seen_ids.add(raw_id)
+        # Match duplicates on the source value. Never expose a masked ID or
+        # merge two distinct customers under the same redaction placeholder.
+        item_id, id_hits, _ = redact(raw_id)
+        if not item_id or id_hits or item_id in report_ids:
+            item_id = f"fb-{index}"
+            while item_id in report_ids:
+                item_id += "-"
+        report_ids.add(item_id)
         created = _parse_date(_pick(row, "created"), label, problems)
         revenue = 0.0
         revenue_value = _pick(row, "monthly_revenue")
+        use_annual = revenue_value is None
+        if use_annual:
+            revenue_value = _pick(row, "annual_revenue")
         if revenue_value not in (None, ""):
             try:
                 revenue = float(str(revenue_value).replace("$", "").replace(",", ""))
-                if revenue < 0:
+                if not math.isfinite(revenue):
+                    problems.append(f"{label}: revenue must be finite")
+                elif revenue < 0:
                     problems.append(f"{label}: revenue must not be negative")
+                elif use_annual:
+                    revenue /= 12
             except ValueError:
-                problems.append(f"{label}: unreadable revenue {revenue_value!r}")
+                problems.append(f"{label}: unreadable revenue")
         rating = None
         rating_value = _pick(row, "rating")
         if rating_value not in (None, ""):
             try:
-                rating = float(rating_value)
+                rating = float(str(rating_value))
                 if not 1 <= rating <= 5:
                     problems.append(f"{label}: rating {rating} outside 1 to 5")
             except (TypeError, ValueError):
-                problems.append(f"{label}: unreadable rating {rating_value!r}")
+                problems.append(f"{label}: unreadable rating")
         votes = 1
         votes_value = _pick(row, "votes")
         if votes_value not in (None, ""):
             try:
-                votes = int(float(votes_value))
-                if votes < 1:
-                    problems.append(f"{label}: votes must be at least 1")
-            except (TypeError, ValueError):
-                problems.append(f"{label}: unreadable votes {votes_value!r}")
+                value = Decimal(str(votes_value))
+                if not math.isfinite(value) or value < 1 or value != value.to_integral_value():
+                    problems.append(f"{label}: votes must be a positive integer")
+                else:
+                    votes = int(value)
+            except (InvalidOperation, ValueError, OverflowError):
+                problems.append(f"{label}: unreadable votes")
         clean_text, redactions, _kinds = redact(str(text_value).strip())
         account_value = _pick(row, "account")
         account, account_redactions, _ = redact(str(account_value).strip()) if account_value else ("", 0, [])
+        segment, segment_hits, _ = redact(str(_pick(row, "segment") or "unknown").strip())
+        channel, channel_hits, _ = redact(str(_pick(row, "channel") or "unknown").strip())
         items.append(FeedbackItem(
             item_id=item_id,
             text=clean_text,
             created=created,
-            segment=str(_pick(row, "segment") or "unknown").strip().lower() or "unknown",
-            channel=str(_pick(row, "channel") or "unknown").strip().lower() or "unknown",
+            segment=segment.lower() or "unknown",
+            channel=channel.lower() or "unknown",
             account=account,
             monthly_revenue=revenue,
             rating=rating,
             votes=votes,
-            redactions=redactions + account_redactions,
+            redactions=redactions + account_redactions + id_hits + segment_hits + channel_hits,
         ))
     if problems:
         raise Refusal(problems)
     if not items:
         raise Refusal(["no feedback rows found"])
+    if not math.isfinite(sum(item.monthly_revenue for item in items)):
+        raise Refusal(["monthly revenue total exceeds the supported range"])
     return items

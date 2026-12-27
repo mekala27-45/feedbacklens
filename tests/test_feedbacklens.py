@@ -17,6 +17,31 @@ from feedbacklens.themes import classify, discover_emergent
 
 
 class IngestTests(unittest.TestCase):
+    def test_rejects_non_finite_amounts_and_unusable_vote_counts(self):
+        for field, value in [("mrr", "NaN"), ("mrr", "inf"), ("mrr", "1e400"),
+                             ("votes", "Infinity"), ("votes", 2.25), ("votes", True)]:
+            with self.subTest(field=field, value=value), self.assertRaises(Refusal):
+                parse_feedback(json.dumps([{"text": "slow", field: value}]))
+        with self.assertRaises(Refusal):
+            parse_feedback("text,mrr\nfast,1e308\nslow,1e308\n")
+        self.assertEqual(parse_feedback("text,votes\nfast,9007199254740993\n")[0].votes,
+                         9007199254740993)
+
+    def test_annual_amount_is_monthly_only_when_no_monthly_field(self):
+        items = parse_feedback("text,arr,mrr\nslow,1200,\nfast,600,25\nnormal,480,0\n")
+        self.assertEqual([item.monthly_revenue for item in items], [100, 25, 0])
+        self.assertEqual(analyze(items).revenue_total, 125)
+
+    def test_nested_bad_rows_report_positions(self):
+        with self.assertRaises(Refusal) as caught:
+            parse_feedback('{"feedback":[null,{"text":"fast"},7]}')
+        self.assertEqual(caught.exception.problems,
+                         ["row 1: expected an object", "row 3: expected an object"])
+
+    def test_numeric_zero_is_an_id(self):
+        with self.assertRaises(Refusal):
+            parse_feedback('[{"id":0,"text":"first"},{"id":0,"text":"second"}]')
+
     def test_csv_aliases_and_types(self):
         items = parse_feedback(
             "date,plan,source,company,mrr,stars,comment\n"
@@ -51,6 +76,22 @@ class IngestTests(unittest.TestCase):
 
 
 class RedactionTests(unittest.TestCase):
+    def test_metadata_in_reports_and_diagnostics(self):
+        rows = [{"text": "Billing is broken", "id": f"id{i}@example.org",
+                 "plan": "plan@example.org", "source": "source@example.org"}
+                for i in range(2)]
+        items = parse_feedback(json.dumps(rows))
+        self.assertNotEqual(items[0].item_id, items[1].item_id)
+        report = analyze(items)
+        self.assertEqual(report.redactions, 6)
+        for export in (to_text, to_markdown, to_html, to_json):
+            self.assertNotIn("example.org", export(report))
+        with self.assertRaises(Refusal) as caught:
+            parse_feedback(json.dumps([rows[0], rows[0]]))
+        self.assertNotIn("example.org", str(caught.exception))
+        rows.append({"text": "Slow", "id": "fb-1"})
+        self.assertEqual(len({i.item_id for i in parse_feedback(json.dumps(rows))}), 3)
+
     def test_contact_and_secret_shapes(self):
         text, count, kinds = redact(
             "mail me at a@b.example, call 415-555-0132, password=hunter2, "

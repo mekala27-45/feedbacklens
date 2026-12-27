@@ -38,9 +38,10 @@ so exports from common survey and support systems work without renaming.
 | segment | segment, plan, tier, customer_segment | lowercased |
 | channel | channel, source, origin | lowercased |
 | account | account, company, customer | counted per theme |
-| monthly revenue | monthly_revenue, mrr, revenue, account_value, arr | dollars per month |
+| monthly revenue | monthly_revenue, mrr, revenue, account_value | finite dollars per month |
+| annual revenue | arr | divided by 12 when no monthly amount is supplied |
 | rating | rating, score, stars, csat | 1 to 5 |
-| votes | votes, upvotes, count | at least 1 |
+| votes | votes, upvotes, count | positive whole numbers |
 | id | id, item_id, feedback_id | duplicates refused |
 
 Invalid rows refuse the whole file with every problem listed at once:
@@ -50,10 +51,11 @@ team needed to hear from.
 
 ## How it works
 
-- Redaction runs at ingest, before anything is stored. Emails, phone
-  numbers, checksum valid card numbers, tokens, secret assignments, signed
-  links, and account identifiers never reach a report. The report carries
-  the redaction count.
+- Redaction runs on feedback, account, segment, channel and ID fields.
+  Pattern matches include email addresses, phone numbers, tokens and links.
+  Duplicate checks use the original IDs. IDs with matches receive unique
+  row labels in the report. Review exports before sharing because pattern
+  matching can miss personal information.
 - Ten seed themes cover the areas product teams track weekly: pricing,
   onboarding, performance, reliability, integrations, reporting, support,
   usability, mobile, and security. Each item keeps a primary theme plus
@@ -97,7 +99,7 @@ mean sentiment -0.16, urgent 6, revenue at risk $64,150 of $93,410 monthly
 
 ## Verification
 
-- 18 unit tests cover ingest aliases and refusals, redaction shapes,
+- 23 unit tests cover ingest aliases and refusals, redaction shapes,
   theme classification, emergent discovery, sentiment and urgency scoring,
   report ordering, export safety, and the command line.
 - Evaluation runs 18 labeled gates: exact seed theme accuracy across
