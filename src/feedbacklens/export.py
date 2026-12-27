@@ -18,7 +18,7 @@ def to_dict(report: Report) -> dict:
 
 
 def to_json(report: Report) -> str:
-    return json.dumps(to_dict(report), indent=2) + "\n"
+    return json.dumps(to_dict(report), indent=2, allow_nan=False) + "\n"
 
 
 def to_text(report: Report) -> str:
